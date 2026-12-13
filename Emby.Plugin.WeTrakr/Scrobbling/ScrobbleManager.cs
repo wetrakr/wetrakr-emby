@@ -107,7 +107,19 @@ namespace Emby.Plugin.WeTrakr.Scrobbling
             try
             {
                 _pause.Clear(SessionKey(e));
-                if (Config == null || !Config.ScrobblePlaying || !Tracked(e.Item)) return;
+                if (Config == null || !Tracked(e.Item)) return;
+                if (!Config.ScrobblePlaying)
+                {
+                    // Sin scrobble, el visto (y el punto de reanudacion) llega a
+                    // WeTrakr por el sync. Emby marca el visto de un final natural
+                    // con PlaybackFinished, no con TogglePlayed, asi que nadie mas
+                    // avisa al planificador: sin esto esperaba a la pasada diaria.
+                    foreach (var user in e.Users ?? Enumerable.Empty<User>().ToList())
+                    {
+                        SyncSignals.MarkDirty(PluginConfiguration.NormalizeId(user.Id.ToString("N")));
+                    }
+                    return;
+                }
                 foreach (var user in e.Users ?? Enumerable.Empty<User>().ToList())
                 {
                     var payload = PayloadBuilder.Build("PlaybackStop", user, e.Item, e.PlaybackPositionTicks ?? 0, false, e.PlayedToCompletion);
